@@ -1,0 +1,23 @@
+# Single-point energy of the authors' start structure with their force field (reference for the OpenMM port).
+units   real
+boundary    p p p
+atom_style  full
+read_data   ../data/start.data
+pair_style      lj/cut/tip4p/long 1 2 1 1 0.1577 9.0 8.5
+bond_style      harmonic
+angle_style     harmonic
+kspace_style    pppm/tip4p 1e-5
+pair_modify     mix arithmetic
+special_bonds   lj/coul 0.0 0.0 1.0
+pair_coeff 1 1 0.21084    3.1668
+pair_coeff 2 2 0.0        0.0
+pair_coeff 3 3 0.1554     3.1655
+pair_coeff 4 4 0.1554     3.1655
+pair_coeff 5 5 0.0        0.0
+pair_coeff 6 6 1.8405e-06 3.302
+bond_coeff 1 450.0 0.9572
+bond_coeff 2 554.1349 1.0
+angle_coeff 1 55.0 104.52
+thermo_style custom step pe evdwl ecoul elong ebond eangle
+thermo_modify format float %.4f
+run 0

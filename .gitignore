@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+out_*/
+*.lammpstrj
+*.chk
+.DS_Store

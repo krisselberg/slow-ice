@@ -1,0 +1,13 @@
+nonbonded (LJ + Coulomb): -2189753.77 kcal/mol
+silanol bonds: 0.18 kcal/mol
+LJ only: 219258.60 kcal/mol
+CUDA single dt=2.0 fs tol=0.0001: 199.4 ns/day  (1154 steps/s)  T~254 K  PE -2186561 -> -2186973 kcal/mol  PME grid [80, 75, 375]
+CUDA mixed dt=2.0 fs tol=0.0001: 192.5 ns/day  (1114 steps/s)  T~251 K  PE -2186484 -> -2187277 kcal/mol  PME grid [80, 75, 375]
+CUDA single dt=2.0 fs tol=0.0005: 218.8 ns/day  (1266 steps/s)  T~254 K  PE -2186637 -> -2186963 kcal/mol  PME grid [49, 49, 240]
+CUDA single dt=4.0 fs tol=0.0001: 327.9 ns/day  (949 steps/s)  T~254 K  PE -2186654 -> -2186994 kcal/mol  PME grid [80, 75, 375]
+CUDA single dt=4.0 fs tol=0.0005: 348.3 ns/day  (1008 steps/s)  T~254 K  PE -2186778 -> -2187083 kcal/mol  PME grid [49, 49, 240]
+CUDA mixed dt=4.0 fs tol=0.0005: 339.8 ns/day  (983 steps/s)  T~253 K  PE -2186441 -> -2186961 kcal/mol  PME grid [49, 49, 240]
+100 %, 382.35 W
+CUDA single dt=2.0 fs tol=0.0001: 196.1 ns/day  (1135 steps/s)  T~254 K  PE -2186440 -> -2187390 kcal/mol  PME grid [80, 75, 375]
+CUDA single dt=4.0 fs tol=0.0005: 347.2 ns/day  (1005 steps/s)  T~254 K  PE -2186413 -> -2187125 kcal/mol  PME grid [49, 49, 240]
+Thu Dec  3 02:22:22 UTC 2026

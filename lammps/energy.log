@@ -1,0 +1,114 @@
+LAMMPS (30 Sep 2026 - Update 1)
+# Single-point energy of the authors' start structure with their force field (reference for the OpenMM port).
+units   real
+boundary    p p p
+atom_style  full
+read_data   ../repro_251K_10mps/start.data
+Reading data file ...
+  orthogonal box = (0 0 -15.303503) to (54.996442 54.438477 250.07013)
+  1 by 1 by 8 MPI processor grid
+  reading atoms ...
+  60576 atoms
+  scanning bonds ...
+  2 = max bonds/atom
+  scanning angles ...
+  1 = max angles/atom
+  orthogonal box = (0 0 -15.303503) to (54.996442 54.438477 250.07013)
+  1 by 1 by 8 MPI processor grid
+  reading bonds ...
+  36288 bonds
+  reading angles ...
+  18077 angles
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     2 = max # of 1-2 neighbors
+     1 = max # of 1-3 neighbors
+     1 = max # of 1-4 neighbors
+     2 = max # of special neighbors
+  special bonds CPU = 0.002 seconds
+  read_data CPU = 0.193 seconds
+pair_style      lj/cut/tip4p/long 1 2 1 1 0.1577 9.0 8.5
+bond_style      harmonic
+angle_style     harmonic
+kspace_style    pppm/tip4p 1e-5
+pair_modify     mix arithmetic
+special_bonds   lj/coul 0.0 0.0 1.0
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        1       
+  special bond factors coul:  0        0        1       
+     2 = max # of 1-2 neighbors
+     1 = max # of 1-3 neighbors
+     2 = max # of special neighbors
+  special bonds CPU = 0.001 seconds
+pair_coeff 1 1 0.21084    3.1668
+pair_coeff 2 2 0.0        0.0
+pair_coeff 3 3 0.1554     3.1655
+pair_coeff 4 4 0.1554     3.1655
+pair_coeff 5 5 0.0        0.0
+pair_coeff 6 6 1.8405e-06 3.302
+bond_coeff 1 450.0 0.9572
+bond_coeff 2 554.1349 1.0
+angle_coeff 1 55.0 104.52
+thermo_style custom step pe evdwl ecoul elong ebond eangle
+thermo_modify format float %.4f
+run 0
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/src/verlet.cpp:60)
+PPPM initialization ...
+  extracting TIP4P info from pair style
+  using 12-bit tables for long-range coulomb
+  G vector (1/distance) = 0.36925245
+  grid = 72 72 240
+  stencil order = 5
+  estimated absolute RMS force accuracy = 0.0039721451
+  estimated relative force accuracy = 1.1961997e-05
+  using double precision FFTW3
+  3d grid and FFT values/proc = 242757 155520
+WARNING: Communication cutoff 0 is shorter than a bond length based estimate of 3.5. This may lead to errors. (src/src/comm.cpp:706)
+WARNING: Increasing communication cutoff to 11.6149 for TIP4P pair style (src/src/KSPACE/pair_lj_cut_tip4p_long.cpp:499)
+Generated 15 of 15 mixed pair_coeff terms from arithmetic mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 11
+  ghost atom cutoff = 11.6149
+  binsize = 5.5, bins = 10 10 49
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/cut/tip4p/long, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton
+      stencil: half/bin/3d
+      bin: standard
+Per MPI rank memory allocation (min/avg/max) = 32.51 | 44.38 | 47.13 Mbytes
+   Step         PotEng         E_vdwl         E_coul         E_long         E_bond        E_angle    
+         0  -2189714.3299 219258.6297 1134618.3821 -3543636.4403 44.4472 0.6514
+Loop time of 1.47925e-06 on 8 procs for 0 steps with 60576 atoms
+
+101.4% CPU use with 8 MPI tasks x no OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Kspace  | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 1.479e-06  |            |       |100.00
+
+Nlocal:           7572 ave        9079 max        2473 min
+Histogram: 1 0 0 1 0 0 0 1 0 5
+Nghost:        18325.9 ave       21934 max        7227 min
+Histogram: 1 0 1 0 0 0 0 1 0 5
+Neighs:    1.81929e+06 ave 2.27663e+06 max      301965 min
+Histogram: 1 0 0 0 1 0 1 0 0 5
+
+Total # of neighbors = 14554346
+Ave neighs/atom = 240.26588
+Ave special neighs/atom = 1.7949353
+Neighbor list builds = 0
+Dangerous builds = 0
+Total wall time: 0:00:00

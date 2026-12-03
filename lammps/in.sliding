@@ -1,0 +1,252 @@
+# Edited copy of the authors' 000.inp (Bore, Persson, Sveinsson 2026, Zenodo 10.5281/zenodo.23205825, MIT licence).
+# Changes: start-structure path, run lengths and output intervals are command-line variables, the helper-script call is removed,
+# and one extra print of the wall force (fix 6) is added. Force field, thermostats, timestep and protocol are unchanged.
+# ClayFF + TIP4P/Ice friction chain — segment 000
+# T_tip4p = 251.0 K (same supercooling as MLIP 270 K)
+# Velocity = 0.1 A/ps, Pressure = 100.0 bar
+# nsteps_total = 15000000 (nequil + nproduction); resubmissions
+# continue toward the same target.
+
+variable    T equal 251.0
+variable    P equal 100.0
+variable    dt equal 2.0
+variable    nsteps_total index 15000000
+variable    nequil index 2500000
+variable    dump_freq index 5000
+variable    dump_freq_thermo equal 100
+variable    dump_freq_profile equal 10000
+variable    num_avg_profile equal 1000
+variable    seed equal 1
+variable    lz_freeze equal 3.0
+variable    lz_thermostat_ice equal 37
+variable    lz_thermostat_silica equal 17
+variable    vel string 0.1
+variable    vel_fs equal ${vel}*0.001
+
+units   real
+boundary    p p p
+atom_style  full
+processors  * * 1
+# Pre-emptive crash safety: rebuild neighbor list every step, wider skin.
+# ~10% perf cost vs every 5 / skin 2.0, eliminates "atoms moved too far" crashes.
+neighbor    3.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+read_data   ../data/start.data
+
+# Force field. PPPM accuracy 1e-4 (autotune mesh) — v4 production established
+# this is sufficient for the friction Pxz headline (matched MLIP within 10-15%
+# across 5 T's). The tighter 1e-5 + pinned 72x72x240 order 5 from the R5
+# calibration template was defensive margin that doubled PPPM cost for no
+# physics gain; reverted here for 2x throughput on the 45-point matrix.
+pair_style      lj/cut/tip4p/long 1 2 1 1 0.1577 9.0 8.5
+bond_style      harmonic
+angle_style     harmonic
+kspace_style    pppm/tip4p 1e-4
+
+# Track 1 (R1-04): tail correction is forbidden for slab geometry.
+pair_modify     mix arithmetic
+special_bonds   lj/coul 0.0 0.0 1.0
+
+pair_coeff 1 1 0.21084    3.1668  # Ow
+pair_coeff 2 2 0.0        0.0     # Hw
+pair_coeff 3 3 0.1554     3.1655  # ob
+pair_coeff 4 4 0.1554     3.1655  # oh
+pair_coeff 5 5 0.0        0.0     # ho
+pair_coeff 6 6 1.8405e-06 3.302   # st
+
+bond_coeff 1 450.0 0.9572   # Ow-Hw
+bond_coeff 2 554.1349 1.0   # oh-ho
+angle_coeff 1 55.0 104.52   # Hw-Ow-Hw
+
+group water      type 1 2
+
+# Region / group definitions (absolute z)
+variable    zLo equal zlo
+variable    zHi equal zhi
+variable    nbins equal $(round(v_zHi-v_zLo))
+variable    fraction equal $(1.0/v_nbins)
+variable    nbins_large equal $(round((v_zHi-v_zLo)/3))
+variable    fraction_large equal $(1.0/v_nbins_large)
+variable    nfreq_profile equal $(floor(v_dump_freq_profile/v_num_avg_profile))
+variable    nevery_profile equal $(floor(v_dump_freq_profile/v_nfreq_profile))
+
+variable    slab_zlo equal -0.3035030640067444
+variable    slab_zhi equal 230.0701299836128
+
+# Structural init.
+#  - Seg 0 (read_data master): regions + groups + velocity seed +
+#    dump explicit atom-IDs into group_defs.lmp for downstream segments.
+#  - Seg N>=1 (read_data <prev>.data): include group_defs.lmp instead of
+#    re-deriving from regions (avoids atom shuffle across z-boundaries
+#    due to thermal drift between segments).
+# See templates/init_block.inp.tmpl and init_block_continuation.inp.tmpl.
+### start initiailization
+region      frozen_region block INF INF INF INF INF $(v_slab_zlo+v_lz_freeze)
+region      rigid_region block INF INF INF INF $(v_slab_zhi-v_lz_freeze) INF
+region      thermostat_ice block INF INF INF INF $(v_slab_zlo+v_lz_freeze) $(v_slab_zlo+v_lz_freeze+v_lz_thermostat_ice)
+region      thermostat_silica block INF INF INF INF $(v_slab_zhi-v_lz_thermostat_silica-v_lz_freeze) $(v_slab_zhi-v_lz_freeze)
+
+group       frozen region frozen_region
+group       rigid region rigid_region
+group       thermostat1 region thermostat_ice
+group       thermostat2 region thermostat_silica
+group       mobile subtract all frozen rigid
+group       mobile_water intersect water mobile
+group       newton subtract all frozen rigid thermostat1 thermostat2
+
+velocity    mobile create ${T} 19945 rot yes dist gaussian
+velocity    mobile zero linear
+velocity    mobile zero angular
+velocity    rigid set 0 0 0 units lattice
+
+# Freeze group memberships as explicit atom-ID lists. Continuations of this
+# chain include group_defs.lmp instead of re-deriving groups from z-regions
+# (region-based groups could shuffle atoms across z-boundaries between
+# segments due to thermal drift; explicit IDs eliminate that risk).
+# One dump per group writes only that group's atom IDs (gmask() is brittle
+# in some LAMMPS builds — per-group dumps are robust).
+dump        d_frozen      frozen       custom 1 atoms_frozen.dat       id
+dump        d_rigid       rigid        custom 1 atoms_rigid.dat        id
+dump        d_mobile      mobile       custom 1 atoms_mobile.dat       id
+dump        d_thermo1     thermostat1  custom 1 atoms_thermostat1.dat  id
+dump        d_thermo2     thermostat2  custom 1 atoms_thermostat2.dat  id
+dump        d_mwater      mobile_water custom 1 atoms_mobile_water.dat id
+dump        d_newton      newton       custom 1 atoms_newton.dat       id
+dump        d_water       water        custom 1 atoms_water.dat        id
+dump_modify d_frozen      sort id format line "%d"
+dump_modify d_rigid       sort id format line "%d"
+dump_modify d_mobile      sort id format line "%d"
+dump_modify d_thermo1     sort id format line "%d"
+dump_modify d_thermo2     sort id format line "%d"
+dump_modify d_mwater      sort id format line "%d"
+dump_modify d_newton      sort id format line "%d"
+dump_modify d_water       sort id format line "%d"
+run 0 post no
+undump      d_frozen
+undump      d_rigid
+undump      d_mobile
+undump      d_thermo1
+undump      d_thermo2
+undump      d_mwater
+undump      d_newton
+undump      d_water
+### end initiailization
+
+
+# SHAKE on mobile_water — declared on every segment (the explicit
+# `mobile_water` group is provided by the init_block above on seg 0,
+# or by `include group_defs.lmp` on continuations). Always declared
+# fresh; do not rely on read_restart inheritance for SHAKE state.
+fix shk mobile_water shake 1e-4 20 0 b 1 a 1
+
+variable natoms_pressurized equal count(rigid)
+variable avg_force_pressurized equal $(-v_P*lx*ly/(v_natoms_pressurized*69478.5784))
+
+# Slab volume correction: global pressures comparable to MLIP after /vcorr.
+variable    lz_slab equal v_slab_zhi-v_slab_zlo
+variable    vcorr equal lz/v_lz_slab
+variable    pxx_slab equal pxx*v_vcorr
+variable    pyy_slab equal pyy*v_vcorr
+variable    pzz_slab equal pzz*v_vcorr
+variable    pxy_slab equal pxy*v_vcorr
+variable    pxz_slab equal pxz*v_vcorr
+variable    pyz_slab equal pyz*v_vcorr
+
+# CRITICAL: stress/atom NULL virial (NOT NULL pair kspace). The `fix`
+# contribution carries the SHAKE constraint virial (~+35 kbar isotropic);
+# dropping it buries the friction Pxz signal. See project CLAUDE.md and
+# .planning/data/rerun_v4_stress/ (Phase A diagnostic 2026-04-17).
+compute cc1 all chunk/atom bin/1d z 0.0 ${fraction} units reduced
+compute ke all ke/atom
+compute pe all pe/atom
+compute stress mobile stress/atom NULL virial
+variable stress_xx atom (c_stress[1])/(vol*v_fraction)
+variable stress_yy atom (c_stress[2])/(vol*v_fraction)
+variable stress_zz atom (c_stress[3])/(vol*v_fraction)
+variable stress_xy atom (c_stress[4])/(vol*v_fraction)
+variable stress_xz atom (c_stress[5])/(vol*v_fraction)
+variable stress_yz atom (c_stress[6])/(vol*v_fraction)
+compute tempProfile mobile temp/profile 1 1 0 z ${nbins} out bin
+compute myTempBarostat mobile temp/profile 1 1 0 z ${nbins_large}
+
+compute virialPress all pressure NULL pair bond
+compute myPress all pressure myTempBarostat
+fix profile all ave/chunk ${nfreq_profile} ${nevery_profile} ${dump_freq_profile} cc1 v_stress_xx v_stress_yy v_stress_zz v_stress_xy v_stress_xz v_stress_yz norm none file 000.stress.profile
+fix profile_v all ave/chunk ${nfreq_profile} ${nevery_profile} ${dump_freq_profile} cc1 vx vy norm all file 000.vel.profile
+fix profile_temp all ave/time ${nfreq_profile} ${nevery_profile} ${dump_freq_profile} c_tempProfile[*] file 000.temp.profile mode vector
+
+timestep    ${dt}
+thermo_style    custom step etotal pe ke enthalpy density lx ly lz xy xz yz vol pxx pyy pzz pxy pxz pyz press
+thermo  ${dump_freq_thermo}
+
+dump    1 all custom ${dump_freq} 000.lammpstrj id type xu yu zu vx vy vz
+dump_modify 1 sort id
+
+# Dynamics (declared globally — rigid/nve state restored from restart on continuations)
+fix     1 mobile nve
+fix     6 rigid setforce 0 0 NULL
+fix     7 rigid addforce 0 0 ${avg_force_pressurized}
+fix     4 rigid rigid/nve single
+
+variable sigma_xz_setforce equal f_6[1]/(lx*ly)*69478.5784
+fix wallForce2 all print ${dump_freq_thermo} "$(step) ${sigma_xz_setforce}" file 000.wallforce_setforce.out screen no title "# step sigma_xz_bar_from_setforce"
+
+restart  100000 000.restart.1 000.restart.2
+
+
+fix     2 thermostat1 langevin ${T} ${T} 100.0 ${seed}1
+fix     3 thermostat2 langevin ${T} ${T} 100.0 ${seed}2
+
+# Track 1 (R1-03): user-owned thermo pressure. `virial` includes SHAKE fix
+# virial (~+35 kbar isotropic for TIP4P/Ice) — physical and required per the
+# project canonical rule (knowledgebase Permanent-Note
+# lammps-shake-rigid-water-stress-virial.md). Step-0 garbage is prevented by
+# the `run 0 post no` warm-up below, not by excluding `fix` from this compute.
+compute Tmobile  mobile temp
+compute pAll     all pressure Tmobile virial
+thermo_modify temp Tmobile press pAll
+
+# Track 3 (R1-08): Newton-3rd-law wall-force cross-check.
+compute fRigid   rigid reduce sum fx fy fz
+variable sigma_n_wall  equal c_fRigid[3]/(lx*ly)
+variable sigma_xz_wall equal c_fRigid[1]/(lx*ly)
+fix wallForce all print ${dump_freq_thermo} "$(step) ${sigma_n_wall} ${sigma_xz_wall}" file 000.wallforce.out screen no title "# step sigma_n_wall sigma_xz_wall"
+
+fix thermo_print all print ${dump_freq_thermo} "$(step) $(time) $(temp) $(c_myTempBarostat) $(etotal) $(pe) $(ke) $(enthalpy) $(density) $(lx) $(ly) $(lz) $(xy) $(xz) $(yz) $(vol) $(press) $(pxx) $(pyy) $(pzz) $(pxy) $(pxz) $(pyz) $(c_myPress) $(c_myPress[1]) $(c_myPress[2]) $(c_myPress[3]) $(c_myPress[4]) $(c_myPress[5]) $(c_myPress[6]) $(c_virialPress) $(c_virialPress[1]) $(c_virialPress[2]) $(c_virialPress[3]) $(c_virialPress[4]) $(c_virialPress[5]) $(c_virialPress[6]) $(v_pxx_slab) $(v_pyy_slab) $(v_pzz_slab) $(v_pxy_slab) $(v_pxz_slab) $(v_pyz_slab) $(v_vcorr) $(v_lz_slab)" file 000.thermo.out screen no title "# step time temp myTempBarostat etotal pe ke enthalpy density lx ly lz xy xz yz vol press pxx pyy pzz pxy pxz pyz myPress myPress_xx myPress_yy myPress_zz myPress_xy myPress_xz myPress_yz virialPress virialPress_xx virialPress_yy virialPress_zz virialPress_xy virialPress_xz virialPress_yz pxx_slab pyy_slab pzz_slab pxy_slab pxz_slab pyz_slab vcorr lz_slab"
+
+# Track 1 warm-up: populate all virial accumulators before the if-blocks.
+run 0 post no
+
+# Equilibrate (guarded by step <= nequil; skipped on continuations past equil)
+if "$(step) <= ${nequil}" then &
+    "velocity rigid set 0 0 0 units lattice" &
+    "fix     5 mobile langevin ${T} ${T} 100.0 ${seed}3 " &
+    "run ${nequil} upto" &
+    "unfix 5"
+
+# Wall velocity is set ONCE at the equilibration→production boundary on seg 0
+# (step == nequil, exactly). On continuations the wall is already moving at
+# vel_fs and a `velocity rigid set` here corrupts the rigid-body angular
+# momentum, biasing Pxz upward 2x (validated 2026-04-27 restart_mech_test).
+if "$(step) == ${nequil}" then &
+    "velocity rigid set ${vel_fs} 0 NULL units lattice"
+
+# Production with sliding (fires on every segment past nequil).
+# Timer will exit cleanly ~48 h; remaining steps picked up by next segment.
+if "$(step) >= ${nequil}" then &
+    "compute myTempSilica thermostat2 temp/ramp vx ${vel_fs} ${vel_fs} z 0 1 units lattice" &
+    "fix_modify 3 temp myTempSilica" &
+    "run ${nsteps_total} upto"
+
+# Sentinel — touch FINISHED when target step is reached. A timer-exit
+# segment has step < nsteps_total so FINISHED is not created, and the
+# dispatcher continues the chain.
+if "$(step) >= ${nsteps_total}" then "shell touch FINISHED"
+
+# Canonical equilibrated restart — only emitted on the final segment
+# (step >= nsteps_total, i.e. same guard as FINISHED). Downstream
+# `read_restart` restores all 8 groups by name (MLIP pattern).
+if "$(step) >= ${nsteps_total}" then "write_restart equilibrated.restart.final"
+
+write_restart  000.restart.1
